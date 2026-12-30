@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: fieldops_test
+          MYSQL_ROOT_PASSWORD: ci-only
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysql -h 127.0.0.1 -uroot -pci-only -e 'SELECT 1' fieldops_test"
+          --health-interval 5s --health-retries 30
+    env:
+      DATABASE_URL: mysql://root:ci-only@127.0.0.1:3306/fieldops_test
+      JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
